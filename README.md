@@ -4,12 +4,13 @@ A [Herdr](https://herdr.dev) mod that shares what your agents are doing as
 Discord Rich Presence:
 
 > **Playing Herdr**
-> 3 Claude Code · 1 Codex
+> 3 Claude · 1 Codex
 > 4 agents · 2 working
 > 00:42 elapsed · [Get Herdr]
 
 with Herdr's ram as the image and the agent you're looking at as a small icon
-on it. Space names are never shown unless you turn them on.
+on it. Programs that don't fit on the line are counted ("+2"); hovering the
+ram lists them all. Space names are never shown unless you turn them on.
 
 ![The settings dialog](preview.png)
 
@@ -38,7 +39,7 @@ The script honors `$HERDR_APP_HOME`. To update, pull and run it again.
 | ----------------------- | ------- | ---------------------------------------------- |
 | Share on Discord        | on      | anything at all                                |
 | Hide when idle          | on      | nothing after 30 minutes with no agent working |
-| Show agents by program  | on      | "3 Claude Code · 1 Codex"                      |
+| Show agents by program  | on      | "3 Claude · 1 Codex"                           |
 | Show the agent's icon   | on      | the focused (else busiest) agent's icon        |
 | Show space names        | off     | the space you're in; single spaces can be kept off |
 | Show elapsed time       | on      | time since sharing started                     |

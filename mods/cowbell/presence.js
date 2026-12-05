@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hidden: Object.freeze([]),
   // Share nothing once no agent has worked for IDLE_MS.
   idle: true,
-  // Show the agents by program, e.g. "3 Claude Code · 1 Codex".
+  // Show the agents by program, e.g. "3 Claude · 1 Codex", all on hover.
   programs: true,
   // Show the focused space's name.
   spaces: false,
@@ -138,23 +138,56 @@ export const HERDR_URL = 'https://herdr.dev';
 
 const programName = (agent) => agent?.program?.name || agent?.app || 'Agent';
 
+// Shorter names for the visible line, keyed as in programs.json; the hover
+// keeps Herdr's own.
+const SHORT_NAMES = new Map([
+  ['claude', 'Claude'],
+  ['command-code', 'Command'],
+  ['dsh-tui', 'DeepSeek'],
+  ['mastracode', 'Mastra'],
+]);
+
+const shortName = (agent) =>
+  SHORT_NAMES.get(agent?.program?.key) ?? programName(agent);
+
 // QuickJS has no Intl, so names sort by code point.
 const byText = (a, b) => {
   if (a < b) return -1;
   return a > b ? 1 : 0;
 };
 
-// Agents per program, most first: "3 Claude Code · 1 Codex".
-export const programSummary = (agents) => {
+// "3 Claude Code", "1 Codex", most first, then by name.
+const programCounts = (agents, nameOf) => {
   const counts = new Map();
   for (const agent of agents) {
-    const name = programName(agent);
+    const name = nameOf(agent);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [...counts]
     .toSorted(([a, x], [b, y]) => y - x || byText(a, b))
-    .map(([name, count]) => `${count} ${name}`)
-    .join(' · ');
+    .map(([name, count]) => `${count} ${name}`);
+};
+
+// Agents per program, most first: "3 Claude Code · 1 Codex".
+export const programSummary = (agents) =>
+  programCounts(agents, programName).join(' · ');
+
+// About how many characters Discord shows on a line before cutting it.
+export const LINE_CHARS = 32;
+
+// As many programs as fit in `room` characters, short-named, then how many
+// more there are: "8 OpenCode · 1 Claude +2". At least one always shows.
+export const fitPrograms = (agents, room = LINE_CHARS) => {
+  const parts = programCounts(agents, shortName);
+  const withRest = (shown) => {
+    const more = parts.length - shown;
+    return parts.slice(0, shown).join(' · ') + (more > 0 ? ` +${more}` : '');
+  };
+  for (let shown = parts.length; shown > 1; shown -= 1) {
+    const text = withRest(shown);
+    if ([...text].length <= room) return text;
+  }
+  return withRest(Math.min(1, parts.length));
 };
 
 // The agent whose icon shows: the focused one, else the program with the
@@ -211,15 +244,19 @@ export const buildActivity = ({
   if (!settings.enabled || isIdle(agents, settings, now)) return null;
   const space = focusedSpace(spaces, focused);
   const where = space && !isHidden(settings, space) ? spaceLabel(space) : null;
+  // The space name comes first and leaves the programs the rest of the line.
+  const room = LINE_CHARS - (where ? [...where].length + 3 : 0);
   const details = fitText(
-    [where, settings.programs ? programSummary(agents) : null]
+    [where, settings.programs ? fitPrograms(agents, room) : null]
       .filter(Boolean)
       .join(' · '),
   );
+  // Hovering the logo shows every program by its full name.
+  const everyProgram = settings.programs ? programSummary(agents) : '';
   return {
     assets: {
       large_image: 'herdr',
-      large_text: 'Herdr',
+      large_text: fitText(everyProgram) ?? 'Herdr',
       ...(settings.agent && smallIcon(iconAgent(agents, focused))),
     },
     ...(settings.button && {
