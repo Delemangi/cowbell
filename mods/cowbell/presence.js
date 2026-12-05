@@ -173,7 +173,7 @@ export const programSummary = (agents) =>
   programCounts(agents, programName).join(' · ');
 
 // About how many characters Discord shows on a line before cutting it.
-export const LINE_CHARS = 32;
+const LINE_CHARS = 32;
 
 // As many programs as fit in `room` characters, short-named, then how many
 // more there are: "8 OpenCode · 1 Claude +2". At least one always shows.
