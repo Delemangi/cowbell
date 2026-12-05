@@ -5,6 +5,7 @@ import {
   agentSummary,
   buildActivity,
   DEFAULT_SETTINGS,
+  fitPrograms,
   fitText,
   HERDR_URL,
   IDLE_MS,
@@ -157,6 +158,61 @@ describe('idle', () => {
   });
 });
 
+describe('fitting the programs on one line', () => {
+  const NAMES = {
+    amp: 'Amp',
+    claude: 'Claude Code',
+    codex: 'Codex',
+    'dsh-tui': 'DeepSeek Harness',
+    opencode: 'OpenCode',
+  };
+  const many = (counts) =>
+    Object.entries(counts).flatMap(([key, count]) =>
+      Array.from({ length: count }, (_, i) =>
+        agent(`${key}${i}`, 'idle', { program: { key, name: NAMES[key] } }),
+      ),
+    );
+
+  test('short names keep a mix on the line that full names overflow', () => {
+    const agents = many({ claude: 1, codex: 1, opencode: 8 });
+    assert.equal(
+      programSummary(agents),
+      '8 OpenCode · 1 Claude Code · 1 Codex',
+    );
+    assert.equal(fitPrograms(agents), '8 OpenCode · 1 Claude · 1 Codex');
+  });
+
+  test('programs that do not fit are counted after a plus', () => {
+    const agents = many({ amp: 1, claude: 3, codex: 2, opencode: 8 });
+    assert.equal(fitPrograms(agents), '8 OpenCode · 3 Claude +2');
+    assert.equal(fitPrograms(agents, 12), '8 OpenCode +3');
+    assert.equal(fitPrograms(agents, 1), '8 OpenCode +3');
+    assert.equal(fitPrograms([]), '');
+  });
+
+  test('the logo’s hover lists every program by its full name', () => {
+    const activity = buildActivity({
+      agents: many({ amp: 1, claude: 3, codex: 2, 'dsh-tui': 1, opencode: 8 }),
+      settings: DEFAULT_SETTINGS,
+    });
+    assert.equal(activity.details, '8 OpenCode · 3 Claude +3');
+    assert.equal(
+      activity.assets.large_text,
+      '8 OpenCode · 3 Claude Code · 2 Codex · 1 Amp · 1 DeepSeek Harness',
+    );
+  });
+
+  test('a shown space name leaves the programs less room', () => {
+    const activity = buildActivity({
+      agents: many({ claude: 1, codex: 1, opencode: 8 }),
+      focused: { space: 's1' },
+      settings: settings({ spaces: true }),
+      spaces,
+    });
+    assert.equal(activity.details, 'sandglass · 8 OpenCode +2');
+  });
+});
+
 describe('buildActivity', () => {
   const codex = { key: 'codex', name: 'Codex' };
   const agents = [
@@ -177,12 +233,12 @@ describe('buildActivity', () => {
       {
         assets: {
           large_image: 'herdr',
-          large_text: 'Herdr',
+          large_text: '2 Claude Code · 1 Codex',
           small_image: 'codex',
           small_text: 'Codex',
         },
         buttons: [{ label: 'Get Herdr', url: HERDR_URL }],
-        details: '2 Claude Code · 1 Codex',
+        details: '2 Claude · 1 Codex',
         state: '3 agents · 2 working',
       },
     );
@@ -250,7 +306,7 @@ describe('buildActivity', () => {
         settings: settings({ ...only, programs: true }),
         spaces,
       }).details,
-      'sandglass · 2 Claude Code · 1 Codex',
+      'sandglass · 2 Claude · 1 Codex',
     );
   });
 

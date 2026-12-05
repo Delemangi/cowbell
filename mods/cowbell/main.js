@@ -53,7 +53,7 @@ const TOGGLES = [
     label: 'Hide when idle',
   },
   {
-    about: 'How many of each, e.g. 3 Claude Code · 1 Codex.',
+    about: 'How many of each, e.g. 3 Claude · 1 Codex.',
     id: 'programs',
     label: 'Show agents by program',
   },
