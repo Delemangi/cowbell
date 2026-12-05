@@ -1,0 +1,40 @@
+# Dependencies and caches
+node_modules/
+.eslintcache
+*.log
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editor and OS metadata
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Herdr-generated files
+mods/cowbell/gpui-kit.d.ts
+mods/cowbell/jsconfig.json
+mods/cowbell/.error
+herdr-shot.png
+
+# Local agent tooling
+.codegraph/
+.omc/
+.omo/
+.sisyphus/
+.slim/
+.playwright-mcp/
+
+# Credentials and local data
+auth.json
+.credentials.json
+oauth_creds.json
+*.token
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
