@@ -1,0 +1,18 @@
+{
+  "place": "none",
+  "title": "Cowbell",
+  "palette": [
+    {
+      "title": "Cowbell",
+      "command": "mod.open",
+      "args": { "name": "cowbell" },
+      "words": "discord rich presence status activity share"
+    },
+    {
+      "title": "Pause or resume Discord presence",
+      "command": "cowbell.toggle",
+      "words": "discord rich presence cowbell share hide"
+    }
+  ],
+  "overlay": { "kind": "dialog", "width": 380, "height": 680 }
+}
