@@ -48,17 +48,20 @@ test('toDiscord adds the elapsed clock only when asked', () => {
   assert.equal(toDiscord({ activity: null }, 5), null);
 });
 
-test('mirrors the presence to Discord, then clears it when Herdr stops writing', async () => {
+test('mirrors the presence to Discord, then clears it when Herdr stops writing', async (t) => {
   const discord = await fakeDiscord();
+  t.after(() => discord.close());
   const dir = folder();
   writePresence(dir, { activity: { state: 'One' }, elapsed: true });
   const relay = runRelay({ ...FAST, dir, paths: [discord.path], staleMs: 300 });
+  t.after(() => relay.stop());
 
   await until(() => discord.activities().length === 1);
   const [first] = discord.activities();
   assert.equal(first.state, 'One');
   assert.equal(typeof first.timestamps.start, 'number');
-  assert.equal(readStatus(dir)?.status, 'connected');
+  // The status is written after Discord answers, a moment after it records.
+  await until(() => readStatus(dir)?.status === 'connected');
 
   writePresence(dir, { activity: { state: 'Two' }, elapsed: true });
   await until(() => discord.activities().length === 2);
@@ -74,11 +77,13 @@ test('mirrors the presence to Discord, then clears it when Herdr stops writing',
   await discord.close();
 });
 
-test('an unchanged presence is sent once', async () => {
+test('an unchanged presence is sent once', async (t) => {
   const discord = await fakeDiscord();
+  t.after(() => discord.close());
   const dir = folder();
   writePresence(dir, { activity: { state: 'Same' } });
   const relay = runRelay({ ...FAST, dir, paths: [discord.path] });
+  t.after(() => relay.stop());
   await until(() => discord.activities().length === 1);
   writePresence(dir, { activity: { state: 'Same' } });
   await new Promise((resolve) => {
@@ -89,24 +94,28 @@ test('an unchanged presence is sent once', async () => {
   await discord.close();
 });
 
-test('waits for Discord, and connects once it opens', async () => {
+test('waits for Discord, and connects once it opens', async (t) => {
   const where = tempSocket();
   const dir = folder();
   writePresence(dir, { activity: { state: 'Later' } });
   const relay = runRelay({ ...FAST, dir, paths: [where] });
+  t.after(() => relay.stop());
   await until(() => readStatus(dir)?.status === 'waiting');
   const discord = await fakeDiscord(where);
+  t.after(() => discord.close());
   await until(() => discord.activities().length === 1);
   assert.equal(discord.activities()[0].state, 'Later');
   await relay.stop();
   await discord.close();
 });
 
-test('reports an application Discord refuses, and one that is missing', async () => {
+test('reports an application Discord refuses, and one that is missing', async (t) => {
   const discord = await fakeDiscord();
+  t.after(() => discord.close());
   const dir = folder();
   writePresence(dir, { activity: { state: 'x' }, clientId: UNKNOWN_APP_ID });
   const relay = runRelay({ ...FAST, dir, paths: [discord.path] });
+  t.after(() => relay.stop());
   await until(() => readStatus(dir)?.status === 'rejected');
   writePresence(dir, { activity: { state: 'x' }, clientId: '' });
   await until(() => readStatus(dir)?.status === 'no-app');
@@ -115,11 +124,13 @@ test('reports an application Discord refuses, and one that is missing', async ()
   await discord.close();
 });
 
-test('a null activity clears the presence but keeps the connection', async () => {
+test('a null activity clears the presence but keeps the connection', async (t) => {
   const discord = await fakeDiscord();
+  t.after(() => discord.close());
   const dir = folder();
   writePresence(dir, { activity: { state: 'On' } });
   const relay = runRelay({ ...FAST, dir, paths: [discord.path] });
+  t.after(() => relay.stop());
   await until(() => discord.activities().length === 1);
   writePresence(dir, { activity: null });
   await until(() => discord.activities().length === 2);
