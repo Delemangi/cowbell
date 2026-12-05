@@ -61,9 +61,11 @@ describe('socketPaths', () => {
 });
 
 describe('connect', () => {
-  test('says hello, sets an activity and answers pings', async () => {
+  test('says hello, sets an activity and answers pings', async (t) => {
     const discord = await fakeDiscord();
+    t.after(() => discord.close());
     const client = await connect({ clientId: APP_ID, paths: [discord.path] });
+    t.after(() => client.close());
     assert.deepEqual(discord.frames[0], {
       data: { client_id: APP_ID, v: 1 },
       op: OP.HANDSHAKE,
@@ -80,12 +82,14 @@ describe('connect', () => {
     await discord.close();
   });
 
-  test('skips a path nobody listens on', async () => {
+  test('skips a path nobody listens on', async (t) => {
     const discord = await fakeDiscord();
+    t.after(() => discord.close());
     const client = await connect({
       clientId: APP_ID,
       paths: [tempSocket(), discord.path],
     });
+    t.after(() => client.close());
     assert.equal(typeof client.setActivity, 'function');
     client.close();
     await discord.close();
@@ -97,8 +101,9 @@ describe('connect', () => {
     });
   });
 
-  test('an unknown application is refused with Discord’s code', async () => {
+  test('an unknown application is refused with Discord’s code', async (t) => {
     const discord = await fakeDiscord();
+    t.after(() => discord.close());
     await assert.rejects(
       connect({ clientId: UNKNOWN_APP_ID, paths: [discord.path] }),
       { code: 4_000 },
@@ -106,8 +111,9 @@ describe('connect', () => {
     await discord.close();
   });
 
-  test('close() sends CLOSE before hanging up, and reports nothing', async () => {
+  test('close() sends CLOSE before hanging up, and reports nothing', async (t) => {
     const discord = await fakeDiscord();
+    t.after(() => discord.close());
     const reasons = [];
     const client = await connect({
       clientId: APP_ID,
@@ -125,8 +131,9 @@ describe('connect', () => {
     await discord.close();
   });
 
-  test('a request Discord never answers drops the connection', async () => {
+  test('a request Discord never answers drops the connection', async (t) => {
     const discord = await fakeDiscord(undefined, { silent: true });
+    t.after(() => discord.close());
     const reasons = [];
     const client = await connect({
       clientId: APP_ID,
@@ -143,8 +150,9 @@ describe('connect', () => {
     await discord.close();
   });
 
-  test('Discord quitting is reported once', async () => {
+  test('Discord quitting is reported once', async (t) => {
     const discord = await fakeDiscord();
+    t.after(() => discord.close());
     const reasons = [];
     await connect({
       clientId: APP_ID,
