@@ -106,6 +106,43 @@ describe('connect', () => {
     await discord.close();
   });
 
+  test('close() sends CLOSE before hanging up, and reports nothing', async () => {
+    const discord = await fakeDiscord();
+    const reasons = [];
+    const client = await connect({
+      clientId: APP_ID,
+      onClose: (error) => {
+        reasons.push(error.code);
+      },
+      paths: [discord.path],
+    });
+    client.close();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    assert.ok(discord.frames.some((f) => f.op === OP.CLOSE));
+    assert.deepEqual(reasons, []);
+    await discord.close();
+  });
+
+  test('a request Discord never answers drops the connection', async () => {
+    const discord = await fakeDiscord(undefined, { silent: true });
+    const reasons = [];
+    const client = await connect({
+      clientId: APP_ID,
+      onClose: (error) => {
+        reasons.push(error.code);
+      },
+      paths: [discord.path],
+      requestTimeoutMs: 50,
+    });
+    await assert.rejects(client.setActivity({ state: 'Testing' }), {
+      code: 'timeout',
+    });
+    assert.deepEqual(reasons, ['timeout']);
+    await discord.close();
+  });
+
   test('Discord quitting is reported once', async () => {
     const discord = await fakeDiscord();
     const reasons = [];

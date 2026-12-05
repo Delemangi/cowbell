@@ -203,24 +203,29 @@ export default class Cowbell extends View {
   }
 
   // The bell's work: write what Discord should show when it changed, or as a
-  // heartbeat, and start the relay when it is gone. The start runs on its
-  // own, so a slow exec never holds back the heartbeat.
+  // heartbeat, and start the relay when it is gone. Each part goes on when
+  // the other fails, and the start runs on its own, so a slow exec never
+  // holds back the heartbeat.
   tick(cx) {
     if (this.busy) return;
     this.busy = true;
     cx.spawn(async (later) => {
       try {
         await this.writePresence();
+      } catch {
+        // The relay's folder isn't there until the relay first starts.
+      }
+      try {
         this.relay = await readRelay();
-        if (!this.relay.alive && Date.now() - this.lastStartAt > RESTART_MS) {
+        if (this.relay.alive) {
+          this.startError = null;
+        } else if (Date.now() - this.lastStartAt > RESTART_MS) {
           this.lastStartAt = Date.now();
           later.spawn(async (after) => {
             this.startError = await startRelay();
             after.notify();
           });
         }
-      } catch {
-        // The relay's folder isn't there yet; the next tick tries again.
       } finally {
         this.busy = false;
         later.notify();

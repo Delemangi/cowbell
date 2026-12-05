@@ -87,11 +87,13 @@ const openSocket = (where) =>
 // Connects to the first Discord that answers and says hello as the given
 // app. Resolves to a client once Discord is ready; rejects with
 // `code` 'absent' when no Discord listens, or the code Discord closed with
-// (4000: an unknown app ID).
+// (4000: an unknown app ID). `onClose` hears of a connection lost after
+// that, including a request Discord never answered; not of close().
 export const connect = async ({
   clientId,
   onClose = () => null,
   paths,
+  requestTimeoutMs = 10_000,
   timeoutMs = 5_000,
 }) => {
   // Named pipes can't be listed cheaply; Unix sockets that don't exist are
@@ -122,11 +124,20 @@ export const connect = async ({
     if (!closed) socket.write(encode(op, payload));
   };
 
-  const finish = (error) => {
+  // Ends the connection once. `byUs` (close()) lets queued frames out and
+  // tells no one; otherwise the socket goes at once and the loss is reported.
+  const finish = (error, byUs = false) => {
     if (closed) return;
     closed = true;
-    for (const { reject } of pending.values()) reject(error);
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
     pending.clear();
+    if (byUs) {
+      socket.end();
+      return;
+    }
     socket.destroy();
     // Before Discord is ready, the failure goes to connect's caller instead.
     if (ready) ready.reject(error);
@@ -147,6 +158,7 @@ export const connect = async ({
     } else if (op === OP.FRAME && pending.has(data?.nonce)) {
       const waiting = pending.get(data.nonce);
       pending.delete(data.nonce);
+      clearTimeout(waiting.timer);
       if (data.evt === 'ERROR') {
         waiting.reject(new Error(data.data?.message ?? 'Discord error'));
       } else {
@@ -166,7 +178,7 @@ export const connect = async ({
   const hello = new Promise((resolve, reject) => {
     ready = { reject, resolve };
   });
-  const timer = setTimeout(
+  const helloTimer = setTimeout(
     () =>
       finish(
         Object.assign(new Error('Discord did not answer'), { code: 'timeout' }),
@@ -177,7 +189,7 @@ export const connect = async ({
   try {
     await hello;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(helloTimer);
     ready = null;
   }
 
@@ -188,7 +200,18 @@ export const connect = async ({
         return;
       }
       const nonce = randomUUID();
-      pending.set(nonce, { reject, resolve });
+      // A Discord that stops answering counts as gone, so the caller
+      // reconnects rather than waiting forever.
+      const timer = setTimeout(
+        () =>
+          finish(
+            Object.assign(new Error('Discord did not answer'), {
+              code: 'timeout',
+            }),
+          ),
+        requestTimeoutMs,
+      );
+      pending.set(nonce, { reject, resolve, timer });
       send(OP.FRAME, { args, cmd, nonce });
     });
 
@@ -196,8 +219,7 @@ export const connect = async ({
     close: () => {
       if (closed) return;
       send(OP.CLOSE, {});
-      socket.end();
-      finish(Object.assign(new Error('Closed'), { code: 'closed' }));
+      finish(Object.assign(new Error('Closed'), { code: 'closed' }), true);
     },
     // Null clears the activity. Discord also clears it when the process
     // named by `pid` ends.

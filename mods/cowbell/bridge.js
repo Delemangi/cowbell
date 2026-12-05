@@ -21,7 +21,7 @@ export const startRelay = async () => {
     );
     return result.code === 0
       ? null
-      : (result.stderr.trim().split('\n').at(-1) ?? 'The relay did not start');
+      : result.stderr.trim().split('\n').at(-1) || 'The relay did not start';
   } catch {
     return 'Node.js was not found on PATH';
   }

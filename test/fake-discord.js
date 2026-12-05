@@ -13,9 +13,12 @@ export const tempSocket = () =>
     ? String.raw`\\.\pipe\cowbell-test-` + randomUUID()
     : path.join(os.tmpdir(), `cowbell-test-${randomUUID().slice(0, 8)}.sock`);
 
-// Answers the handshake (refusing UNKNOWN_APP_ID as Discord does) and every
-// command; `frames` collects what clients sent.
-export const fakeDiscord = async (where = tempSocket()) => {
+// Answers the handshake (refusing UNKNOWN_APP_ID as Discord does) and, unless
+// `silent`, every command; `frames` collects what clients sent.
+export const fakeDiscord = async (
+  where = tempSocket(),
+  { silent = false } = {},
+) => {
   const frames = [];
   const sockets = new Set();
   const server = net.createServer((socket) => {
@@ -39,7 +42,7 @@ export const fakeDiscord = async (where = tempSocket()) => {
               }),
             );
           }
-        } else if (frame.op === OP.FRAME) {
+        } else if (!silent && frame.op === OP.FRAME) {
           socket.write(
             encode(OP.FRAME, {
               cmd: frame.data.cmd,

@@ -137,26 +137,33 @@ export const runRelay = ({
     lastSent = null;
   };
 
+  const onLost = () => {
+    client = null;
+    lastSent = null;
+    setStatus('waiting', 'Discord closed the connection');
+    nextAttempt = now() + retryMs;
+  };
+
   const open = async () => {
     connecting = true;
     const wanted = clientId;
+    // Set once connect resolves; a loss before then is remembered in `lost`.
+    let opened = null;
+    let lost = false;
     try {
       const next = await connect({
         clientId: wanted,
         onClose: () => {
-          if (client !== next) {
-            return;
-          }
-
-          client = null;
-          lastSent = null;
-          setStatus('waiting', 'Discord closed the connection');
-          nextAttempt = now() + retryMs;
+          lost = true;
+          if (opened && client === opened) onLost();
         },
         paths,
       });
+      opened = next;
       if (stopped || wanted !== clientId) {
         next.close();
+      } else if (lost) {
+        onLost();
       } else {
         client = next;
         lastSent = null;
