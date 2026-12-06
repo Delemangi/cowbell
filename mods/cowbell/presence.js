@@ -80,16 +80,29 @@ export const fitText = (text = '') => {
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-// "3 agents · 2 working", or that none run.
+// About how many characters Discord shows on a line before cutting it. The
+// counts line is lowercase and digits, which are narrower, so it gets more.
+const LINE_CHARS = 32;
+const COUNTS_CHARS = 34;
+
+// Agents that need the person: asking something (blocked), or finished
+// while they weren't looking (done).
+const WAITING = new Set(['blocked', 'done']);
+
+// "3 agents · 1 working · 2 waiting", or that none run. When that is too
+// long, the total goes; the programs line adds up to it.
 export const agentSummary = (agents) => {
   if (agents.length === 0) return 'No agents running';
   const working = agents.filter((a) => a.status === 'working').length;
-  return [
-    plural(agents.length, 'agent'),
+  const waiting = agents.filter((a) => WAITING.has(a.status)).length;
+  const counts = [
     working > 0 ? `${working} working` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    waiting > 0 ? `${waiting} waiting` : null,
+  ].filter(Boolean);
+  const full = [plural(agents.length, 'agent'), ...counts].join(' · ');
+  return full.length <= COUNTS_CHARS || counts.length < 2
+    ? full
+    : counts.join(' · ');
 };
 
 // The space the person is looking at.
@@ -171,9 +184,6 @@ const programCounts = (agents, nameOf) => {
 // Agents per program, most first: "3 Claude Code · 1 Codex".
 export const programSummary = (agents) =>
   programCounts(agents, programName).join(' · ');
-
-// About how many characters Discord shows on a line before cutting it.
-const LINE_CHARS = 32;
 
 // As many programs as fit in `room` characters, short-named, then how many
 // more there are: "8 OpenCode · 1 Claude +2". At least one always shows.

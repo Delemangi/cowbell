@@ -1,8 +1,8 @@
 # Cowbell
 
 Shares what Herdr's agents are doing as Discord Rich Presence: "Playing
-Herdr", agents by program, how many are working, the focused agent's icon and
-a Get Herdr button. See the repository's README for install and settings.
+Herdr", agents by program, how many are working or waiting for you, the
+focused agent's icon and a Get Herdr button. See the repository's README for install and settings.
 
 - The bell (status bar or sidebar footer) keeps the presence up to date and
   opens the settings when clicked. Presence runs only while it is in the
