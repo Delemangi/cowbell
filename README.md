@@ -5,7 +5,7 @@ Discord Rich Presence:
 
 > **Playing Herdr**
 > 3 Claude · 1 Codex
-> 4 agents · 2 working
+> 4 agents · 1 working · 2 waiting
 > 00:42 elapsed · [Get Herdr]
 
 with Herdr's ram as the image and the agent you're looking at as a small icon

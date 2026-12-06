@@ -67,6 +67,29 @@ describe('text', () => {
     assert.ok(long.endsWith('…'));
   });
 
+  test('agentSummary counts the agents that wait for the person', () => {
+    assert.equal(
+      agentSummary([
+        agent('a', 'working'),
+        agent('b', 'blocked'),
+        agent('c', 'done'),
+        agent('d', 'idle'),
+      ]),
+      '4 agents · 1 working · 2 waiting',
+    );
+    assert.equal(
+      agentSummary([agent('a', 'blocked'), agent('b', 'idle')]),
+      '2 agents · 1 waiting',
+    );
+    const many = (working, waiting) =>
+      Array.from({ length: working + waiting }, (_, i) =>
+        agent(`x${i}`, i < working ? 'working' : 'done'),
+      );
+    assert.equal(agentSummary(many(8, 2)), '10 agents · 8 working · 2 waiting');
+    // Too long with the total: the programs line still adds up to it.
+    assert.equal(agentSummary(many(10, 12)), '10 working · 12 waiting');
+  });
+
   test('agentSummary counts agents and working ones', () => {
     assert.equal(agentSummary([]), 'No agents running');
     assert.equal(agentSummary([agent('a', 'idle')]), '1 agent');
@@ -74,7 +97,7 @@ describe('text', () => {
       agentSummary([
         agent('a', 'working'),
         agent('b', 'working'),
-        agent('c', 'blocked'),
+        agent('c', 'idle'),
       ]),
       '3 agents · 2 working',
     );
