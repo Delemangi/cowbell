@@ -30,19 +30,22 @@ const log = (line) => {
 // The longest Unix socket path every platform takes (macOS: 104 bytes).
 const SOCKET_PATH_MAX = 100;
 
+const lockId = createHash('sha256')
+  .update(process.platform === 'win32' ? dir.toLowerCase() : dir)
+  .digest('hex')
+  .slice(0, 16);
+// Where relays before this one kept the lock on Unix.
+const tempLock = path.join(os.tmpdir(), `cowbell-${lockId}.sock`);
+
 // A pipe or socket only one process can listen on. On Unix it sits in the
 // relay's own folder, so a different TMPDIR can't start a second relay; a
 // folder too deep for a socket path falls back to the temporary folder.
 const lockPath = () => {
-  const id = createHash('sha256')
-    .update(process.platform === 'win32' ? dir.toLowerCase() : dir)
-    .digest('hex')
-    .slice(0, 16);
-  if (process.platform === 'win32') return String.raw`\\.\pipe\cowbell-` + id;
+  if (process.platform === 'win32') {
+    return String.raw`\\.\pipe\cowbell-` + lockId;
+  }
   const own = path.join(dir, 'relay.sock');
-  return Buffer.byteLength(own) <= SOCKET_PATH_MAX
-    ? own
-    : path.join(os.tmpdir(), `cowbell-${id}.sock`);
+  return Buffer.byteLength(own) <= SOCKET_PATH_MAX ? own : tempLock;
 };
 
 const listen = (where) =>
@@ -66,6 +69,14 @@ const isAnswering = (where) =>
 // by a relay that crashed is removed and taken.
 const takeLock = async () => {
   const where = lockPath();
+  // A relay from before the update still holds the old lock.
+  if (
+    where !== tempLock &&
+    process.platform !== 'win32' &&
+    (await isAnswering(tempLock))
+  ) {
+    return null;
+  }
   try {
     return await listen(where);
   } catch (error) {
