@@ -15,7 +15,7 @@ serves them.
   is redrawn from oh-my-pi's mark (MIT, [notice](agents/LICENSE-oh-my-pi.txt)).
   The brands are their owners' trademarks.
 
-To add an agent, render its icon at 512×512 or larger, upload it in the
-Discord Developer Portal under Rich Presence → Art Assets with the program's
-key as its name, and add the key to `AGENT_ICONS` in
-`mods/cowbell/presence.js`.
+To add an agent, render its icon at 512×512 or larger, save it as
+`agents/<program>.png`, upload it in the Discord Developer Portal under Rich
+Presence → Art Assets with the program's key as its name, and add the key to
+`AGENT_ICONS` in `mods/cowbell/presence.js`.

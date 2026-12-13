@@ -13,12 +13,25 @@ export const tempSocket = () =>
     ? String.raw`\\.\pipe\cowbell-test-` + randomUUID()
     : path.join(os.tmpdir(), `cowbell-test-${randomUUID().slice(0, 8)}.sock`);
 
+// Discord's answer to a command: an ERROR for a refused activity.
+const answer = ({ args, cmd, nonce }, refuse) => {
+  const refused = cmd === 'SET_ACTIVITY' && refuse(args?.activity ?? null);
+  return {
+    cmd,
+    data: refused ? { code: 4_002, message: 'Bad activity' } : {},
+    evt: refused ? 'ERROR' : null,
+    nonce,
+  };
+};
+
 // Answers the handshake (refusing UNKNOWN_APP_ID as Discord does) and, unless
 // `silent`, every command; `frames` collects what clients sent.
-export const fakeDiscord = async (
+export const fakeDiscord = async ({
+  // Activities Discord answers with an ERROR.
+  refuse = () => false,
+  silent = false,
   where = tempSocket(),
-  { silent = false } = {},
-) => {
+} = {}) => {
   const frames = [];
   const sockets = new Set();
   const server = net.createServer((socket) => {
@@ -43,14 +56,7 @@ export const fakeDiscord = async (
             );
           }
         } else if (!silent && frame.op === OP.FRAME) {
-          socket.write(
-            encode(OP.FRAME, {
-              cmd: frame.data.cmd,
-              data: {},
-              evt: null,
-              nonce: frame.data.nonce,
-            }),
-          );
+          socket.write(encode(OP.FRAME, answer(frame.data, refuse)));
         }
       }
     });

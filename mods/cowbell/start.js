@@ -9,6 +9,8 @@ import path from 'node:path';
 const dir = path.resolve(process.argv[2] ?? '.');
 mkdirSync(dir, { recursive: true });
 
+// The relay outlives this script and stops itself; no timeout applies.
+// eslint-disable-next-line n/require-child-process-timeout -- See above.
 const child = spawn(
   process.execPath,
   [path.join(import.meta.dirname, 'relay-main.js'), dir],

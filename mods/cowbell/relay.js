@@ -57,6 +57,39 @@ const settle = async (promise, ms) => {
   }
 };
 
+// Reads presence.json; one failed read (the file caught mid-replace on
+// Windows) gives the last one read instead of ending the relay.
+const presenceReader = (file) => {
+  let last = null;
+  return async () => {
+    last = (await readJson(file)) ?? last;
+    return last;
+  };
+};
+
+// Writes relay.json when the status changed, or every heartbeatMs.
+const statusWriter = ({ file, heartbeatMs, log, now }) => {
+  let last = '';
+  let lastAt = 0;
+  return async ({ message, status }, force = false) => {
+    const snapshot = JSON.stringify({ message, status });
+    if (!force && snapshot === last && now() - lastAt < heartbeatMs) return;
+    last = snapshot;
+    lastAt = now();
+    try {
+      await writeJson(file, {
+        at: lastAt,
+        message,
+        pid: process.pid,
+        status,
+        v: 1,
+      });
+    } catch (error) {
+      log(`status not written: ${error.message}`);
+    }
+  };
+};
+
 const failureStatus = (error) => {
   if (error?.code === 'absent') return 'waiting';
   if (error?.code === UNKNOWN_APP) return 'rejected';
@@ -79,8 +112,13 @@ export const runRelay = ({
   // How old the mod's last write may be before Herdr counts as gone.
   staleMs = 30_000,
 }) => {
-  const presenceFile = path.join(dir, PRESENCE_FILE);
-  const statusFile = path.join(dir, STATUS_FILE);
+  const readPresence = presenceReader(path.join(dir, PRESENCE_FILE));
+  const write = statusWriter({
+    file: path.join(dir, STATUS_FILE),
+    heartbeatMs,
+    log,
+    now,
+  });
   const startedAt = now();
 
   let client = null;
@@ -93,35 +131,11 @@ export const runRelay = ({
   let lastSendAt = 0;
   let sending = false;
   let since = null;
-  let lastStatus = '';
-  let lastStatusAt = 0;
   let stopped = false;
   let timer = null;
   const { promise: done, resolve: finished } = Promise.withResolvers();
 
-  const writeStatus = async (force = false) => {
-    const snapshot = JSON.stringify({ message, status });
-    if (
-      !force &&
-      snapshot === lastStatus &&
-      now() - lastStatusAt < heartbeatMs
-    ) {
-      return;
-    }
-    lastStatus = snapshot;
-    lastStatusAt = now();
-    try {
-      await writeJson(statusFile, {
-        at: lastStatusAt,
-        message,
-        pid: process.pid,
-        status,
-        v: 1,
-      });
-    } catch (error) {
-      log(`status not written: ${error.message}`);
-    }
-  };
+  const writeStatus = (force = false) => write({ message, status }, force);
 
   const setStatus = (next, text = '') => {
     if (next !== status || text !== message) {
@@ -184,11 +198,14 @@ export const runRelay = ({
   const send = async (activity, key) => {
     sending = true;
     lastSendAt = now();
+    const sentTo = client;
     try {
-      await client.setActivity(activity);
+      await sentTo.setActivity(activity);
       lastSent = key;
     } catch (error) {
       log(`activity not set: ${error.message}`);
+      // Refused, not lost (onLost resets it): not sent again unchanged.
+      if (client === sentTo) lastSent = key;
     } finally {
       sending = false;
     }
@@ -236,7 +253,7 @@ export const runRelay = ({
   };
 
   const tick = async () => {
-    const presence = await readJson(presenceFile);
+    const presence = await readPresence();
     const fresh =
       typeof presence?.at === 'number' && now() - presence.at <= staleMs;
     if (!fresh && now() - startedAt > staleMs) {

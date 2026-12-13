@@ -132,7 +132,7 @@ describe('connect', () => {
   });
 
   test('a request Discord never answers drops the connection', async (t) => {
-    const discord = await fakeDiscord(undefined, { silent: true });
+    const discord = await fakeDiscord({ silent: true });
     t.after(() => discord.close());
     const reasons = [];
     const client = await connect({

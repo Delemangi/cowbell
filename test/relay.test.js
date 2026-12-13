@@ -101,7 +101,7 @@ test('waits for Discord, and connects once it opens', async (t) => {
   const relay = runRelay({ ...FAST, dir, paths: [where] });
   t.after(() => relay.stop());
   await until(() => readStatus(dir)?.status === 'waiting');
-  const discord = await fakeDiscord(where);
+  const discord = await fakeDiscord({ where });
   t.after(() => discord.close());
   await until(() => discord.activities().length === 1);
   assert.equal(discord.activities()[0].state, 'Later');
@@ -138,4 +138,47 @@ test('a null activity clears the presence but keeps the connection', async (t) =
   assert.equal(readStatus(dir)?.status, 'connected');
   await relay.stop();
   await discord.close();
+});
+
+const pause = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 150);
+  });
+
+test('an activity Discord refuses is not sent again until it changes', async (t) => {
+  const discord = await fakeDiscord({
+    refuse: (activity) => activity?.state === 'Bad',
+  });
+  t.after(() => discord.close());
+  const dir = folder();
+  writePresence(dir, { activity: { state: 'Bad' } });
+  const relay = runRelay({ ...FAST, dir, paths: [discord.path] });
+  t.after(() => relay.stop());
+
+  await until(() => discord.activities().length === 1);
+  await pause();
+  assert.equal(discord.activities().length, 1);
+
+  writePresence(dir, { activity: { state: 'Good' } });
+  await until(() => discord.activities().at(-1)?.state === 'Good');
+  await relay.stop();
+});
+
+test('an unreadable presence.json keeps the last one and the connection', async (t) => {
+  const discord = await fakeDiscord();
+  t.after(() => discord.close());
+  const dir = folder();
+  writePresence(dir, { activity: { state: 'One' } });
+  const relay = runRelay({ ...FAST, dir, paths: [discord.path] });
+  t.after(() => relay.stop());
+
+  await until(() => readStatus(dir)?.status === 'connected');
+  writeFileSync(path.join(dir, 'presence.json'), '{"at": 1');
+  await pause();
+  assert.equal(readStatus(dir)?.status, 'connected');
+  assert.deepEqual(
+    discord.activities().map((a) => a?.state),
+    ['One'],
+  );
+  await relay.stop();
 });

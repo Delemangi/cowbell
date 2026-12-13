@@ -12,7 +12,10 @@ Discord Rich Presence. Read `README.md` for its behavior.
 - `herdr`, `gpui-kit` and `gpui-base` are provided by Herdr at runtime. The
   authoritative API is the `herdr.d.ts` shipped with the installed app.
 - `discord.js`, `relay.js`, `relay-main.js` and `start.js` run under Node 24+.
-  The mod starts them with `exec('node', …)`; `start.js` detaches the relay.
+  The mod runs `start.js` with `exec('node', …)`; it starts `relay-main.js`
+  detached, which imports `relay.js` and `discord.js`.
+- A new QuickJS module goes in `QUICKJS_FILES` in `eslint.config.js`, so the
+  runtime's limits are linted.
 - `mods/cowbell/package.json` marks the helpers as ES modules once the mod is
   copied out of this repo; keep it.
 - The mod must be installed as `mods/cowbell`: helper and icon paths are built
@@ -34,7 +37,7 @@ Discord Rich Presence. Read `README.md` for its behavior.
 ## Checks
 
 ```sh
-npm run validate              # syntax check, ESLint, tests
+npm run validate              # syntax check, ESLint, Prettier on Markdown, tests
 herdr-app check mods/cowbell  # loads the mod in Herdr
 ```
 
