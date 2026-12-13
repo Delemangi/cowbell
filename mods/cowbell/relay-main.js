@@ -27,14 +27,21 @@ const log = (line) => {
   }
 };
 
-// A pipe or socket only one process can listen on.
+// The longest Unix socket path every platform takes (macOS: 104 bytes).
+const SOCKET_PATH_MAX = 100;
+
+// A pipe or socket only one process can listen on. On Unix it sits in the
+// relay's own folder, so a different TMPDIR can't start a second relay; a
+// folder too deep for a socket path falls back to the temporary folder.
 const lockPath = () => {
   const id = createHash('sha256')
     .update(process.platform === 'win32' ? dir.toLowerCase() : dir)
     .digest('hex')
     .slice(0, 16);
-  return process.platform === 'win32'
-    ? String.raw`\\.\pipe\cowbell-` + id
+  if (process.platform === 'win32') return String.raw`\\.\pipe\cowbell-` + id;
+  const own = path.join(dir, 'relay.sock');
+  return Buffer.byteLength(own) <= SOCKET_PATH_MAX
+    ? own
     : path.join(os.tmpdir(), `cowbell-${id}.sock`);
 };
 
